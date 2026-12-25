@@ -2,6 +2,10 @@
 
 An open-source, 100% read-only, client-side **Portfolio, P&L, Anvil Soft-Staking Rewards, and NFT Rarity Dashboard** for the **Hooja** ecosystem on **Robinhood Chain Mainnet (`Chain ID 4663`)**.
 
+**[Launch Live Web App →](https://aurous37-lang.github.io/HoojaDashboard/)**
+
+![Hooja Community Portfolio & P&L Dashboard Preview](./assets/demo-preview.jpg)
+
 Built for the Hood — host it statically on **GitHub Pages / Vercel / Netlify** with zero backend, or run the included zero-dependency local server with your own Robinhood Chain Nitro RPC node.
 
 ---
