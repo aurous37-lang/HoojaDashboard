@@ -1,0 +1,602 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HOOJA — Community Portfolio &amp; P&amp;L Dashboard</title>
+  <meta name="description" content="Open-source, 100% client-side on-chain Portfolio, P&L, Anvil Soft-Staking Rewards, and Hooja NFT Rarity Dashboard for Robinhood Chain (4663)." />
+  <link rel="icon" type="image/png" href="./assets/favicon.png" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&family=JetBrains+Mono:wght@500;600;700&family=Permanent+Marker&family=Road+Rage&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-magenta" aria-hidden="true"></div>
+  <div class="bg-glow bg-glow-lime" aria-hidden="true"></div>
+
+  <!-- Top Navigation & Live Market Ticker -->
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-avatar-ring">
+          <img src="./assets/hoojas/hooja-1118.webp" alt="Hooja #1118 Mascot" class="brand-avatar" width="44" height="44" />
+        </div>
+        <div class="brand-text">
+          <div class="brand-title">HOOJA <span class="brand-sub-tag">HOOD P&amp;L</span></div>
+          <div class="brand-meta">ROBINHOOD CHAIN · ID 4663</div>
+        </div>
+      </div>
+
+      <!-- Live On-Chain Market Ticker -->
+      <div class="market-ticker" id="marketTicker" aria-label="Live $HOOJA market ticker">
+        <img src="./assets/hoojas/hooja-2632.webp" alt="" class="ticker-prop" width="28" height="28" />
+        <div class="tick-item">
+          <span class="tick-lbl">$HOOJA</span>
+          <strong class="tick-val acid" id="tickPrice">—</strong>
+        </div>
+        <div class="tick-sep"></div>
+        <div class="tick-item">
+          <span class="tick-lbl">CIRC MCAP</span>
+          <strong class="tick-val" id="tickMcap">—</strong>
+        </div>
+        <div class="tick-sep"></div>
+        <div class="tick-item">
+          <span class="tick-lbl">ANVIL SELL</span>
+          <strong class="tick-val magenta" id="tickAnvil">—</strong>
+        </div>
+        <div class="tick-sep hide-sm"></div>
+        <div class="tick-item hide-sm">
+          <span class="tick-lbl">LP DEPTH</span>
+          <strong class="tick-val" id="tickLp">—</strong>
+        </div>
+        <div class="tick-sep hide-md"></div>
+        <div class="tick-item hide-md">
+          <span class="tick-lbl">BURNED</span>
+          <strong class="tick-val gold" id="tickBurned">—</strong>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button type="button" class="btn btn-ghost btn-sm" id="btnPrivacy" title="Toggle Privacy Mode (% only)">
+          <span id="privacyIcon">👁</span> <span class="hide-xs">Privacy</span>
+        </button>
+        <button type="button" class="btn btn-magenta btn-sm" id="btnOpenFlex" disabled title="Export Shareable Hood P&amp;L Flex Card PNG">
+          ✦ Flex Card
+        </button>
+        <button type="button" class="btn btn-outline btn-sm" id="btnOpenSettings" title="RPC &amp; API Key Settings">
+          ⚙ Settings
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- Wallet Input & RPC Connection Bar -->
+    <section class="scanner-bar card-glass" aria-label="Wallet scanner">
+      <form id="scanForm" class="scan-form">
+        <div class="scan-input-wrap">
+          <label for="walletInput" class="sr-only">Wallet address or multiple comma-separated wallet addresses</label>
+          <span class="scan-prefix">0x</span>
+          <input
+            id="walletInput"
+            type="text"
+            class="scan-input"
+            placeholder="Paste Robinhood Chain wallet address (or comma-separated wallets)..."
+            autocomplete="off"
+            spellcheck="false"
+          />
+          <button type="button" class="scan-clear" id="btnClearWallet" title="Clear input" hidden>×</button>
+        </div>
+        <div class="scan-btns">
+          <button type="submit" class="btn btn-acid" id="btnScan">
+            Scan Portfolio
+          </button>
+          <button type="button" class="btn btn-ghost" id="btnFullRescan" title="Ignore local block cache and re-scan from Hooja genesis">
+            ↻ Full Rescan
+          </button>
+          <button type="button" class="btn btn-outline" id="btnDemo">
+            Demo Mode
+          </button>
+        </div>
+      </form>
+
+      <div class="scanner-meta">
+        <div class="rpc-pill" id="rpcBadge">
+          <span class="pulse-dot"></span>
+          <span id="rpcBadgeText">Detecting RPC...</span>
+        </div>
+        <div class="scanner-hints">
+          <span>100% client-side · Read-only · Keys stay in your browser</span>
+          <span id="scanBlockInfo" class="mono"></span>
+        </div>
+      </div>
+
+      <!-- Progress Bar -->
+      <div class="progress-panel" id="progressPanel" hidden>
+        <div class="progress-mascot">
+          <img src="./assets/hoojas/hooja-1118.webp" alt="Scanning" class="mascot-bob" width="46" height="46" />
+          <div>
+            <div class="progress-title" id="progressText">Scanning Robinhood Chain...</div>
+            <div class="progress-sub" id="progressSub">Reading on-chain $HOOJA, Anvil Staking, and Hooja NFT logs</div>
+          </div>
+        </div>
+        <div class="progress-track">
+          <div class="progress-fill" id="progressFill" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <!-- Error Banner -->
+      <div class="error-banner" id="errorBanner" hidden role="alert"></div>
+    </section>
+
+    <!-- Empty / Welcome Showcase State (before scanning) -->
+    <section class="welcome-stage" id="welcomeStage">
+      <div class="welcome-grid">
+        <div class="welcome-copy">
+          <div class="kicker acid">FOR THE HOOD · BY THE HOOD</div>
+          <h1 class="hero-display">TRACK YOUR <span class="acid">HOOJA</span> EMPIRE ON-CHAIN.</h1>
+          <p class="welcome-lede">
+            Paste any Robinhood Chain wallet above to compute your exact <strong>$HOOJA Token P&amp;L</strong>,
+            <strong>Anvil Soft-Staking Rewards</strong>, <strong>Hooja NFT Vault &amp; Rarity Traits</strong>,
+            and <strong>Combined Ecosystem P&amp;L</strong> — straight from verified on-chain logs with zero backend and zero wallet signing.
+          </p>
+          <div class="welcome-cta-row">
+            <button type="button" class="btn btn-acid btn-lg" id="btnWelcomeDemo">✦ Preview Demo Dashboard</button>
+            <a href="https://anvil.clutch.market/market/0x5CEE69B0b5c8c002614e8BA688cff528462f9F7E" target="_blank" rel="noopener" class="btn btn-outline btn-lg">Open Anvil Vault ↗</a>
+          </div>
+          <div class="welcome-features">
+            <div class="wf-item"><span class="wf-dot acid"></span>Exact historical USD pricing on every buy, sell, mint &amp; claim</div>
+            <div class="wf-item"><span class="wf-dot magenta"></span>All 3,333 Hooja rarity ranks &amp; trait tiers built-in offline</div>
+            <div class="wf-item"><span class="wf-dot gold"></span>Live Anvil soft-staking tier, weight &amp; pending $HOOJA counter</div>
+            <div class="wf-item"><span class="wf-dot blue"></span>1-click PNG Hood Flex Card exporter with % privacy mode</div>
+          </div>
+        </div>
+
+        <div class="welcome-showcase">
+          <div class="mascot-hero-card">
+            <div class="mascot-crown">★ FEATURED MASCOT · RARE #371</div>
+            <img src="./assets/hoojas/hooja-1118.webp" alt="Hooja #1118 Jester" class="mascot-hero-img" />
+            <div class="mascot-hero-foot">
+              <div>
+                <div class="mh-name">Hooja #1118</div>
+                <div class="mh-traits">Jester · Magenta · Cheery</div>
+              </div>
+              <span class="tier-chip" style="color:#5FB0FF;background:rgba(95,176,255,0.16);border-color:rgba(95,176,255,0.45)">RARE</span>
+            </div>
+          </div>
+          <div class="hood-parade" aria-label="Hooja community showcase">
+            <img src="./assets/hoojas/hooja-1586.webp" alt="Hooja #1586" title="Hooja #1586 · Uncommon" />
+            <img src="./assets/hoojas/hooja-3091.webp" alt="Hooja #3091" title="Hooja #3091 · Pathfinder" />
+            <img src="./assets/hoojas/hooja-2754.webp" alt="Hooja #2754" title="Hooja #2754 · Runic" />
+            <img src="./assets/hoojas/hooja-2632.webp" alt="Hooja #2632" title="Hooja #2632 · Overdrive" />
+            <img src="./assets/hoojas/hooja-2351.webp" alt="Hooja #2351" title="Hooja #2351 · Lunar" />
+            <img src="./assets/hoojas/hooja-2579.webp" alt="Hooja #2579" title="Hooja #2579 · Frost" />
+            <img src="./assets/hoojas/hooja-2868.webp" alt="Hooja #2868" title="Hooja #2868 · Vapor" />
+            <img src="./assets/hoojas/hooja-1468.webp" alt="Hooja #1468" title="Hooja #1468 · Chroma" />
+            <img src="./assets/hoojas/hooja-1901.webp" alt="Hooja #1901" title="Hooja #1901 · Camo" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Main Dashboard Content (shown after scan or demo) -->
+    <div id="dashboardContent" hidden>
+      <!-- Demo Notice Banner -->
+      <div class="demo-banner" id="demoBanner" hidden>
+        <span><strong>PREVIEW DEMO MODE</strong> — Viewing synthetic sample data. Paste your Robinhood Chain wallet above to scan your real on-chain portfolio!</span>
+        <button type="button" class="btn btn-sm btn-acid" id="btnFocusWallet">Scan My Wallet</button>
+      </div>
+
+      <!-- 1. COMBINED ECOSYSTEM P&L HERO BANNER -->
+      <section class="hero-pnl card-glass" aria-label="Combined Ecosystem P&L">
+        <div class="hero-pnl-left">
+          <div class="hero-top-row">
+            <span class="kicker acid">COMBINED ECOSYSTEM P&amp;L</span>
+            <span class="wallet-chip mono" id="activeWalletChip">—</span>
+            <span class="house-money-pill" id="houseMoneyPill" hidden>★ HOUSE MONEY</span>
+          </div>
+
+          <div class="hero-pnl-numbers">
+            <div class="hero-big-val" id="heroCombinedPnl">$0.00</div>
+            <div class="hero-roi-badge" id="heroCombinedRoi">+0.0%</div>
+          </div>
+
+          <p class="hero-formula" id="heroFormulaMain">
+            Net Worth (<strong id="heroNetWorth">$0.00</strong>) − Net Out-of-Pocket (<strong id="heroNetOutOfPocket">$0.00</strong>)
+          </p>
+          <p class="hero-formula" style="margin-top:4px;font-size:12px;opacity:0.78">
+            Peak Capital Deployed: <strong id="heroPeakCapital">$0.00</strong> · Recycled Volume: <strong id="heroCapitalIn">$0.00</strong> bought / <strong id="heroRealizedSales">$0.00</strong> sold
+          </p>
+
+          <div class="hero-sub-kpis">
+            <div class="sub-kpi">
+              <span class="sk-lbl">$HOOJA Token P&amp;L</span>
+              <strong class="sk-val" id="heroTokenPnl">$0.00</strong>
+              <span class="sk-note" id="heroTokenNote">0 buys · 0 sells</span>
+            </div>
+            <div class="sub-kpi">
+              <span class="sk-lbl">Hooja NFT P&amp;L</span>
+              <strong class="sk-val" id="heroNftPnl">$0.00</strong>
+              <span class="sk-note" id="heroNftNote">0 held</span>
+            </div>
+            <div class="sub-kpi">
+              <span class="sk-lbl">Anvil Claimed Rewards</span>
+              <strong class="sk-val gold" id="heroStakingClaimed">0 HOOJA</strong>
+              <span class="sk-note" id="heroStakingNote">$0.00 live value</span>
+            </div>
+            <div class="sub-kpi">
+              <span class="sk-lbl">Pending Unclaimed</span>
+              <strong class="sk-val acid" id="heroPending">0 HOOJA</strong>
+              <span class="sk-note" id="heroPendingNote">Live streaming</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hero-pnl-mid" id="allocationRingBox"></div>
+
+        <!-- Prized Mascot Centerpiece Card -->
+        <div class="hero-pnl-mascot">
+          <div class="prized-frame" id="prizedFrame">
+            <div class="prized-tag" id="prizedTag">★ PRIZED HOOJA #1118</div>
+            <img src="./assets/hoojas/hooja-1118.webp" alt="Prized Hooja" id="prizedMascotImg" class="prized-img" />
+            <div class="prized-foot">
+              <div>
+                <div class="pf-title" id="prizedTitle">Hooja #1118</div>
+                <div class="pf-sub" id="prizedSub">Rare · #371 / 3,333</div>
+              </div>
+              <button type="button" class="btn btn-magenta btn-xs" id="btnHeroFlex">Flex PNG</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 2. $HOOJA TOKEN P&L PANEL -->
+      <section class="panel card-glass" aria-labelledby="secTokenTitle">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="kicker acid">DEX PERFORMANCE &amp; COST BASIS</span>
+            <h2 id="secTokenTitle" class="panel-title">$HOOJA TOKEN P&amp;L</h2>
+          </div>
+          <div class="panel-head-right">
+            <a href="https://dexscreener.com/robinhood/0xc9e9cb5b982fa6f268766f12af55343675c9dc70" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">DexScreener ↗</a>
+          </div>
+        </div>
+
+        <div class="kpi-grid-6">
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Current Balance</span>
+            <strong class="kpi-val" id="tokBal">0</strong>
+            <span class="kpi-sub" id="tokBalUsd">$0.00</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Gross Bought (w/ Recycled)</span>
+            <strong class="kpi-val" id="tokBoughtUsd">$0.00</strong>
+            <span class="kpi-sub" id="tokBoughtQty">0 HOOJA</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Avg Entry Price / FDV</span>
+            <strong class="kpi-val" id="tokAvgEntry">$0.000000</strong>
+            <span class="kpi-sub" id="tokAvgFdv">$0 FDV</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Total Sold (Realized)</span>
+            <strong class="kpi-val magenta" id="tokSoldUsd">$0.00</strong>
+            <span class="kpi-sub" id="tokSoldQty">0 HOOJA</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Realized / Unrealized</span>
+            <strong class="kpi-val" id="tokRealizedPnl">$0.00</strong>
+            <span class="kpi-sub" id="tokUnrealizedPnl">Unrealized: $0.00</span>
+          </div>
+          <div class="kpi-tile highlight-tile">
+            <span class="kpi-lbl">Net Token P&amp;L</span>
+            <strong class="kpi-val" id="tokNetPnl">$0.00</strong>
+            <span class="kpi-sub" id="tokNetRoi">0.0% ROI</span>
+          </div>
+        </div>
+
+        <div id="tokenTimelineChart" class="chart-host"></div>
+      </section>
+
+      <!-- 3. ANVIL SOFT-STAKING REWARDS VAULT -->
+      <section class="panel card-glass" aria-labelledby="secStakingTitle">
+        <div class="panel-head">
+          <div class="panel-head-left with-props">
+            <div class="prop-pair">
+              <img src="./assets/hoojas/hooja-3091.webp" alt="" class="section-prop" width="44" height="44" />
+              <img src="./assets/hoojas/hooja-2754.webp" alt="" class="section-prop prop-overlap" width="44" height="44" />
+            </div>
+            <div>
+              <span class="kicker gold">0x3ddf…7497 · SOFT STAKING STREAM</span>
+              <h2 id="secStakingTitle" class="panel-title">ANVIL SOFT-STAKING REWARDS</h2>
+            </div>
+          </div>
+          <div class="panel-head-right">
+            <a href="https://hooja.fun/trade/staking" target="_blank" rel="noopener" class="btn btn-acid btn-xs">Claim / Upgrade on Hooja ↗</a>
+            <a href="https://anvil.clutch.market/market/0x5CEE69B0b5c8c002614e8BA688cff528462f9F7E" target="_blank" rel="noopener" class="btn btn-ghost btn-xs">Anvil Market ↗</a>
+          </div>
+        </div>
+
+        <div class="staking-layout">
+          <div class="staking-stats">
+            <div class="kpi-grid-2">
+              <div class="kpi-tile gold-tile">
+                <span class="kpi-lbl">Total Claimed Rewards</span>
+                <strong class="kpi-val gold" id="stkClaimedHooja">0 HOOJA</strong>
+                <span class="kpi-sub" id="stkClaimedUsd">$0.00 live · $0.00 @ claim</span>
+              </div>
+              <div class="kpi-tile acid-tile">
+                <span class="kpi-lbl">Ready to Claim (Live)</span>
+                <strong class="kpi-val acid" id="stkPendingHooja">0 HOOJA</strong>
+                <span class="kpi-sub" id="stkPendingUsd">$0.00 streaming now</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-lbl">Staked Hoojas &amp; Weight</span>
+                <strong class="kpi-val" id="stkCountWeight">0 / 0</strong>
+                <span class="kpi-sub" id="stkClaimsMeta">0 claims executed</span>
+              </div>
+              <div class="kpi-tile">
+                <span class="kpi-lbl">Activation Burn &amp; Recoup</span>
+                <strong class="kpi-val" id="stkBurnHooja">0 HOOJA</strong>
+                <span class="kpi-sub" id="stkRecoupSub">0% recouped · $0 ETH fee</span>
+              </div>
+            </div>
+
+            <div class="tier-breakdown" id="stkTierBreakdown"></div>
+          </div>
+
+          <div class="staking-chart-box">
+            <div id="stakingChart" class="chart-host"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 4. HOOJA NFT VAULT, RARITY & NFT P&L -->
+      <section class="panel card-glass" aria-labelledby="secNftTitle">
+        <div class="panel-head">
+          <div class="panel-head-left">
+            <span class="kicker magenta">ERC-721 VAULT · 3,333 COLLECTION RARITY</span>
+            <h2 id="secNftTitle" class="panel-title">HOOJA NFT VAULT &amp; P&amp;L</h2>
+          </div>
+          <div class="panel-head-right wrap-controls">
+            <div class="seg-control" id="nftValModeControl" role="group" aria-label="NFT valuation basis">
+              <button type="button" class="seg-btn active" data-mode="anvil_sell">Anvil Sell</button>
+              <button type="button" class="seg-btn" data-mode="anvil_buy">Anvil Buy</button>
+              <button type="button" class="seg-btn" data-mode="opensea_floor" id="btnModeOS">OpenSea Floor</button>
+              <button type="button" class="seg-btn" data-mode="custom">Custom $</button>
+            </div>
+            <div class="custom-floor-inline" id="customFloorWrap" hidden>
+              <span>$</span>
+              <input type="number" id="customFloorInput" min="0" step="0.01" placeholder="172.52" aria-label="Custom floor price USD" />
+            </div>
+            <select id="nftSortSelect" class="select-sm" aria-label="Sort Hooja NFTs">
+              <option value="prized">Sort: Prized First</option>
+              <option value="rarity">Sort: Rarest First</option>
+              <option value="pnl">Sort: Highest P&amp;L</option>
+              <option value="tier">Sort: Staking Tier</option>
+              <option value="id">Sort: Token ID</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="kpi-grid-5">
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Held Hoojas</span>
+            <strong class="kpi-val" id="nftHeldCount">0</strong>
+            <span class="kpi-sub" id="nftValuationLabel">Anvil Vault Instant Sell</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Acquisition Cost Basis</span>
+            <strong class="kpi-val" id="nftCostBasis">$0.00</strong>
+            <span class="kpi-sub" id="nftAvgCost">Avg $0.00 / Hooja</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Current Vault Value</span>
+            <strong class="kpi-val magenta" id="nftCurrentVal">$0.00</strong>
+            <span class="kpi-sub" id="nftPerUnitVal">$0.00 / Hooja</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">Realized NFT P&amp;L</span>
+            <strong class="kpi-val" id="nftRealizedPnl">$0.00</strong>
+            <span class="kpi-sub" id="nftSoldCountSub">0 sold</span>
+          </div>
+          <div class="kpi-tile highlight-tile">
+            <span class="kpi-lbl">Total NFT P&amp;L</span>
+            <strong class="kpi-val" id="nftTotalPnl">$0.00</strong>
+            <span class="kpi-sub" id="nftTotalRoi">0.0% ROI</span>
+          </div>
+        </div>
+
+        <div id="nftGrid" class="nft-grid"></div>
+
+        <!-- Sold NFTs Collapsible (shown only if wallet sold any Hoojas) -->
+        <details class="sold-nfts-box" id="soldNftsBox" hidden>
+          <summary id="soldNftsSummary">Sold / Transferred Out Hoojas (0)</summary>
+          <div id="soldNftsTable" class="table-scroll"></div>
+        </details>
+      </section>
+
+      <!-- 5. ON-CHAIN TRANSACTION & CLAIM LEDGER -->
+      <section class="panel card-glass" aria-labelledby="secLedgerTitle">
+        <div class="panel-head">
+          <div class="panel-head-left with-props">
+            <img src="./assets/hoojas/hooja-1586.webp" alt="" class="section-prop" width="46" height="46" />
+            <div>
+              <span class="kicker acid">VERIFIED ROBINHOOD CHAIN HISTORY</span>
+              <h2 id="secLedgerTitle" class="panel-title">TRADE, STAKING &amp; NFT LEDGER</h2>
+            </div>
+          </div>
+          <div class="panel-head-right wrap-controls">
+            <input type="search" id="ledgerSearch" class="input-sm" placeholder="Filter tx hash or #id..." aria-label="Filter ledger" />
+            <button type="button" class="btn btn-outline btn-xs" id="btnExportCsv">↓ Export CSV</button>
+          </div>
+        </div>
+
+        <div class="filter-pills" id="ledgerFilters" role="tablist">
+          <button type="button" class="pill active" data-cat="ALL">All <span class="pill-cnt" id="cntAll">0</span></button>
+          <button type="button" class="pill" data-cat="TOKEN_BUY">Buys <span class="pill-cnt" id="cntBuy">0</span></button>
+          <button type="button" class="pill" data-cat="TOKEN_SELL">Sells <span class="pill-cnt" id="cntSell">0</span></button>
+          <button type="button" class="pill" data-cat="STAKE_CLAIM">Staking Claims <span class="pill-cnt" id="cntClaim">0</span></button>
+          <button type="button" class="pill" data-cat="STAKE_ACTIVATE">Staking Tiers <span class="pill-cnt" id="cntAct">0</span></button>
+          <button type="button" class="pill" data-cat="NFT">NFTs <span class="pill-cnt" id="cntNft">0</span></button>
+        </div>
+
+        <div class="table-scroll">
+          <table class="ledger-table">
+            <thead>
+              <tr>
+                <th>Time (Local)</th>
+                <th>Type</th>
+                <th class="num">$HOOJA / Asset</th>
+                <th class="num">USD Value</th>
+                <th>Pricing Basis</th>
+                <th>Tx</th>
+              </tr>
+            </thead>
+            <tbody id="ledgerBody"></tbody>
+          </table>
+        </div>
+        <div class="ledger-footer">
+          <span id="ledgerCountInfo">Showing 0 transactions</span>
+          <button type="button" class="btn btn-ghost btn-xs" id="btnLoadMoreLedger" hidden>Show All Transactions</button>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="footer-inner">
+      <div class="footer-brand">
+        <img src="./assets/hoojas/hooja-1118.webp" alt="Hooja #1118" width="32" height="32" class="footer-icon" />
+        <span><strong>HOOJA Community Dashboard</strong> · Open-Source MIT · 100% Read-Only On-Chain Analytics</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://hooja.fun" target="_blank" rel="noopener">hooja.fun</a>
+        <a href="https://anvil.clutch.market/market/0x5CEE69B0b5c8c002614e8BA688cff528462f9F7E" target="_blank" rel="noopener">Anvil Vault</a>
+        <a href="https://opensea.io/collection/hooja" target="_blank" rel="noopener">OpenSea</a>
+        <a href="https://dexscreener.com/robinhood/0xc9e9cb5b982fa6f268766f12af55343675c9dc70" target="_blank" rel="noopener">DexScreener</a>
+        <a href="https://robinhoodchain.blockscout.com" target="_blank" rel="noopener">Explorer</a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Settings Drawer -->
+  <div class="drawer-backdrop" id="settingsBackdrop" hidden></div>
+  <aside class="drawer" id="settingsDrawer" aria-label="Dashboard Settings" hidden>
+    <div class="drawer-head">
+      <div>
+        <div class="kicker acid">BROWSER LOCALSTORAGE ONLY</div>
+        <h3>RPC &amp; API SETTINGS</h3>
+      </div>
+      <button type="button" class="icon-close" id="btnCloseSettings" aria-label="Close settings">×</button>
+    </div>
+
+    <div class="drawer-body">
+      <div class="field-group">
+        <label for="rpcPresetSelect">Robinhood Chain (4663) RPC Endpoint</label>
+        <select id="rpcPresetSelect" class="field-input">
+          <option value="local" id="optLocalRpc" hidden>⚡ Local Node Proxy (/api/local-rpc — Zero Rate Limit)</option>
+          <option value="https://rpc.mainnet.chain.robinhood.com">Robinhood Official Public RPC (Recommended)</option>
+          <option value="https://robinhood.drpc.org">dRPC Public (Calls Only — 100-block log cap)</option>
+          <option value="custom">Custom RPC URL (Alchemy / QuickNode / Local Node)</option>
+        </select>
+      </div>
+
+      <div class="field-group" id="customRpcGroup" hidden>
+        <label for="customRpcInput">Custom JSON-RPC URL</label>
+        <input id="customRpcInput" type="url" class="field-input mono" placeholder="https://... or http://127.0.0.1:18790/api/local-rpc" />
+        <small>Tip: Include your Alchemy/QuickNode key right in the URL if using a private endpoint.</small>
+      </div>
+
+      <hr class="drawer-hr" />
+
+      <div class="field-group">
+        <label for="openseaKeyInput">Optional OpenSea API Key (Live Collection Floor)</label>
+        <input id="openseaKeyInput" type="password" class="field-input mono" placeholder="Optional — enables live OpenSea floor valuation" autocomplete="off" />
+        <small>Stored strictly in this browser's <code>localStorage</code>. Never transmitted to any third-party server other than OpenSea.</small>
+      </div>
+
+      <div class="field-group">
+        <label for="explorerKeyInput">Optional Blockscout / Explorer API Key</label>
+        <input id="explorerKeyInput" type="password" class="field-input mono" placeholder="Optional — reserved for explorer API extensions" autocomplete="off" />
+      </div>
+
+      <div class="field-group">
+        <label for="defaultCustomFloor">Custom NFT Floor / Top Offer Fallback (USD)</label>
+        <input id="defaultCustomFloor" type="number" step="0.01" min="0" class="field-input mono" placeholder="e.g. 172.52" />
+        <small>Used when "Custom $" valuation mode is selected in the NFT Vault.</small>
+      </div>
+
+      <div class="drawer-actions">
+        <button type="button" class="btn btn-acid" id="btnSaveSettings">Save &amp; Apply</button>
+        <button type="button" class="btn btn-danger-ghost" id="btnClearKeys">Clear Saved Keys &amp; Cache</button>
+      </div>
+    </div>
+  </aside>
+
+  <!-- Shareable Hood P&L Flex Card Modal -->
+  <div class="modal-backdrop" id="flexModalBackdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="flexModalTitle">
+      <div class="modal-head">
+        <div>
+          <div class="kicker magenta">SHAREABLE PNG · 1200×630</div>
+          <h3 id="flexModalTitle">HOOD P&amp;L FLEX CARD</h3>
+        </div>
+        <button type="button" class="icon-close" id="btnCloseFlex" aria-label="Close modal">×</button>
+      </div>
+
+      <div class="flex-controls">
+        <label class="inline-ctrl">
+          <span>Showcase Hooja:</span>
+          <select id="flexNftSelect" class="select-sm"></select>
+        </label>
+        <label class="inline-ctrl checkbox-ctrl">
+          <input type="checkbox" id="flexPrivacyCheck" />
+          <span>Privacy Mode (% ROI only — hide $ amounts)</span>
+        </label>
+      </div>
+
+      <div class="flex-preview-wrap">
+        <canvas id="flexCanvas" width="1200" height="630"></canvas>
+      </div>
+
+      <div class="modal-foot">
+        <span class="mono" style="font-size:12px;color:var(--muted)">Ready for X / Discord · Rendered 100% locally in your browser</span>
+        <div class="modal-foot-btns">
+          <button type="button" class="btn btn-outline" id="btnCopyFlex">Copy Image</button>
+          <button type="button" class="btn btn-acid" id="btnDownloadFlex">↓ Download PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Cost Basis Edit Modal -->
+  <div class="modal-backdrop" id="costModalBackdrop" hidden>
+    <div class="modal-card modal-sm" role="dialog" aria-modal="true" aria-labelledby="costModalTitle">
+      <div class="modal-head">
+        <div>
+          <div class="kicker gold">LOCAL OVERRIDE</div>
+          <h3 id="costModalTitle">EDIT COST BASIS</h3>
+        </div>
+        <button type="button" class="icon-close" id="btnCloseCost" aria-label="Close">×</button>
+      </div>
+      <div class="drawer-body">
+        <p id="costModalDesc" style="margin:0 0 12px;color:var(--muted);font-size:14px;"></p>
+        <div class="field-group">
+          <label for="costOverrideInput">Acquisition Cost Basis (USD)</label>
+          <input id="costOverrideInput" type="number" step="0.01" min="0" class="field-input mono" placeholder="0.00" />
+          <small>Leave blank or click Reset to use the verified on-chain acquisition cost.</small>
+        </div>
+        <div class="drawer-actions">
+          <button type="button" class="btn btn-acid" id="btnSaveCost">Save Override</button>
+          <button type="button" class="btn btn-ghost" id="btnResetCost">Reset to On-Chain</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

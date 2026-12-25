@@ -1,0 +1,262 @@
+{
+  "1118": {
+    "image": "ipfs://bafybeialjbmg7yumghriv3bci4fhsfg3o2qmmkm3wk3c5tx5xass7f7fu4",
+    "name": "Hooja #1118",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Magenta"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Jester"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Ribbon"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Synth"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Cheery"
+      }
+    ]
+  },
+  "1468": {
+    "image": "ipfs://bafybeiengzfjh7xsmpeojrlizxzatkqqjvly6fxxccfehn72i6ondg66v4",
+    "name": "Hooja #1468",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Aqua"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Chroma"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Bedtime"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Ivy"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Burst"
+      }
+    ]
+  },
+  "1586": {
+    "image": "ipfs://bafybeiawvmfklm6f3q5rswxwm5ybf4l2agfdx23z3pufoifdmms6tnxy6a",
+    "name": "Hooja #1586",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Aqua"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Crimson"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Divine"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Lunar"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Specs"
+      }
+    ]
+  },
+  "1901": {
+    "image": "ipfs://bafybeigme27be5wco4e6tjyv7tsfy3led3vtjap7c3rekgohiokm3iazrm",
+    "name": "Hooja #1901",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Sky"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Camo"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Camo"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Synth"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Skull"
+      }
+    ]
+  },
+  "2351": {
+    "image": "ipfs://bafybeifku2pxi5r6avcjzft74fwayyggayolfgggj2xu7nvvohdcx4lrwm",
+    "name": "Hooja #2351",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Watermelon"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Lunar"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Runic"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Camo"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Zigzag"
+      }
+    ]
+  },
+  "2579": {
+    "image": "ipfs://bafybeibkhzew3ehpuzqcb5f3i4yg3xcyklnlscg42fp7zz52tvegbzy76e",
+    "name": "Hooja #2579",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Aqua"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Frost"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Divine"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Cupid"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Stack"
+      }
+    ]
+  },
+  "2632": {
+    "image": "ipfs://bafybeidaqynjjxmnajgt44udfbargssqnliqqrw6atniq7b6nvqe6jofre",
+    "name": "Hooja #2632",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Crimson"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Overdrive"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Prisoner"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Canary"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Bolt"
+      }
+    ]
+  },
+  "2754": {
+    "image": "ipfs://bafybeie2k3npoyragzdpflaophckh47g7dotzdwzotij7eov4zn3orjkyi",
+    "name": "Hooja #2754",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Indigo"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Runic"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Synth"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Neon"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Cheery"
+      }
+    ]
+  },
+  "2868": {
+    "image": "ipfs://bafybeihlfma2vgwzdd3y3avqd2dypkx653lidrlzs5ujfvfcbj6azspsxa",
+    "name": "Hooja #2868",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Orange"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Vapor"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Magma"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Cupid"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Shut"
+      }
+    ]
+  },
+  "3091": {
+    "image": "ipfs://bafybeifdbh2aybibp4pkl7bbbzuoehma6q7mvuzht5lttdoasnrzizgtlm",
+    "name": "Hooja #3091",
+    "attributes": [
+      {
+        "trait_type": "Background",
+        "value": "Orange"
+      },
+      {
+        "trait_type": "Hood",
+        "value": "Pathfinder"
+      },
+      {
+        "trait_type": "Quiver",
+        "value": "Runic"
+      },
+      {
+        "trait_type": "Arrows",
+        "value": "Celestial"
+      },
+      {
+        "trait_type": "Eyes",
+        "value": "Crush"
+      }
+    ]
+  }
+}
