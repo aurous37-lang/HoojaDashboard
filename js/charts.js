@@ -278,6 +278,7 @@ export function renderAllocationRing(container, summary) {
   const segs = [
     { label: "Hooja NFTs", val: summary.heldNftValueUsd, color: "#EC38BC" },
     { label: "$HOOJA Bag", val: summary.currentHoojaUsd, color: "#C5F53A" },
+    { label: "Uniswap V3 LPs", val: summary.v3LpTotalUsd || 0, color: "#5FB0FF" },
     { label: "Pending Rewards", val: summary.pendingUsd, color: "#F5C542" },
   ].filter((s) => s.val > 0);
 

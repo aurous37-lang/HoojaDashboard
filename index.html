@@ -239,6 +239,11 @@
               <strong class="sk-val acid" id="heroPending">0 HOOJA</strong>
               <span class="sk-note" id="heroPendingNote">Live streaming</span>
             </div>
+            <div class="sub-kpi v3-sub-kpi">
+              <span class="sk-lbl">Uniswap V3 Active LPs</span>
+              <strong class="sk-val blue" id="heroV3Lp">$0.00</strong>
+              <span class="sk-note" id="heroV3LpNote">0 active rungs</span>
+            </div>
           </div>
         </div>
 
@@ -258,6 +263,87 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <!-- 2. UNISWAP V3 LIQUIDITY & COORDINATED MAKER LADDER -->
+      <section class="panel card-glass v3-panel" id="v3LadderSection" aria-labelledby="secV3Title">
+        <div class="panel-head">
+          <div class="panel-head-left with-props">
+            <div class="prop-pair">
+              <img src="./assets/hoojas/hooja-2632.webp" alt="" class="section-prop" width="44" height="44" />
+              <img src="./assets/hoojas/hooja-2351.webp" alt="" class="section-prop prop-overlap" width="44" height="44" />
+            </div>
+            <div>
+              <span class="kicker blue">UNISWAP V3 · GLD / HOOJA 1.00% POOL · TICK SPACING 200</span>
+              <h2 id="secV3Title" class="panel-title">UNISWAP V3 LIQUIDITY &amp; COORDINATED MAKER LADDER</h2>
+            </div>
+          </div>
+          <div class="panel-head-right wrap-controls">
+            <span class="v3-overlap-badge clean" id="v3OverlapBadge">✓ 0 Overlaps — Clean Interleaved Ladder</span>
+            <span class="v3-poll-pill mono" id="v3PollStatus">● 5s MULTICALL LIVE</span>
+            <button type="button" class="btn btn-outline btn-xs" id="btnRefreshV3" title="Force immediate Multicall3 refresh of V3 LP rungs &amp; fees">
+              ↻ Refresh LP
+            </button>
+          </div>
+        </div>
+
+        <!-- Coordinated Maker KPI Strip -->
+        <div class="kpi-grid-4 v3-kpi-strip">
+          <div class="kpi-tile blue-tile">
+            <span class="kpi-lbl">Coordinated V3 LP Depth</span>
+            <strong class="kpi-val blue" id="v3CombinedUsd">$0.00</strong>
+            <span class="kpi-sub" id="v3CombinedSub">0 yours · 0 partner</span>
+          </div>
+          <div class="kpi-tile acid-tile">
+            <span class="kpi-lbl">Live Spot Circ MCap &amp; Tick</span>
+            <strong class="kpi-val acid" id="v3SpotMcap">—</strong>
+            <span class="kpi-sub" id="v3SpotTick">Tick —</span>
+          </div>
+          <div class="kpi-tile gold-tile">
+            <span class="kpi-lbl">Live Uncollected 1% Fees</span>
+            <strong class="kpi-val gold" id="v3CombinedFees">$0.00</strong>
+            <span class="kpi-sub" id="v3CombinedFeesSub">Static collect simulation</span>
+          </div>
+          <div class="kpi-tile">
+            <span class="kpi-lbl">GLD / HOOJA Pool TVL</span>
+            <strong class="kpi-val" id="v3PoolDepth">$0.00</strong>
+            <span class="kpi-sub" id="v3PoolShareSub">0.00% of total pool TVL</span>
+          </div>
+        </div>
+
+        <!-- Partner / Co-Maker Cohort Configuration Bar (1-5 peer wallets, localStorage override or .env default) -->
+        <form id="partnerWalletForm" class="v3-partner-bar" autocomplete="off">
+          <div class="v3-partner-lbl">
+            <span class="dot-partner"></span>
+            <strong>CO-MAKERS (1–5):</strong>
+          </div>
+          <input
+            id="partnerLabelInput"
+            type="text"
+            class="input-sm v3-partner-name-input"
+            placeholder="Cohort Label"
+            maxlength="28"
+            aria-label="Co-Maker display label"
+          />
+          <input
+            id="partnerWalletInput"
+            type="text"
+            class="input-sm mono v3-partner-addr-input"
+            placeholder="Optional 1–5 Co-Maker 0x... wallets (comma-separated, N=1..6 elastic cohort)"
+            spellcheck="false"
+            aria-label="1 to 5 Partner or Co-Maker Robinhood Chain wallet addresses"
+          />
+          <div class="v3-partner-btns">
+            <button type="submit" class="btn btn-acid btn-xs" id="btnApplyPartner">Apply</button>
+            <button type="button" class="btn btn-ghost btn-xs" id="btnResetPartner" title="Reset to local .env default or clear browser override">Reset</button>
+          </div>
+        </form>
+
+        <!-- Visual Price / Market-Cap Corridor Ladder -->
+        <div id="v3CorridorContainer"></div>
+
+        <!-- Side-by-Side Maker Cards (Your LP Positions vs Partner's LP Positions) -->
+        <div id="v3WalletsGrid" class="v3-wallets-grid"></div>
       </section>
 
       <!-- 2. $HOOJA TOKEN P&L PANEL -->

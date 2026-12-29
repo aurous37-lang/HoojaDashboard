@@ -35,6 +35,8 @@ const HOST = process.env.HOST || "127.0.0.1";
 const LOCAL_RPC_TARGET = process.env.LOCAL_RPC_TARGET || "http://127.0.0.1:8547";
 const PUBLIC_HISTORY_RPC = process.env.PUBLIC_HISTORY_RPC || "https://rpc.mainnet.chain.robinhood.com";
 const LAUNCH_WALLET = (process.env.LAUNCH_WALLET || "").trim() || null;
+const PARTNER_WALLET = (process.env.PARTNER_WALLET || "").trim() || null;
+const PARTNER_LABEL = (process.env.PARTNER_LABEL || "").trim() || "Partner Maker";
 const ROOT = __dirname;
 
 const MIME = {
@@ -204,7 +206,7 @@ const server = http.createServer(async (req, res) => {
   const reqUrl = new URL(req.url, `http://${HOST}:${PORT}`);
   const pathname = decodeURIComponent(reqUrl.pathname);
 
-  if (pathname === "/api/health" && req.method === "GET") {
+  if ((pathname === "/api/health" || pathname === "/api/config") && req.method === "GET") {
     const probe = await probeLocalRpc();
     res.writeHead(200, { "Content-Type": "application/json" });
     res.end(
@@ -213,6 +215,8 @@ const server = http.createServer(async (req, res) => {
         localRpc: probe.reachable,
         chainId: probe.chainId,
         launchWallet: LAUNCH_WALLET,
+        partnerWallet: PARTNER_WALLET,
+        partnerLabel: PARTNER_LABEL,
       })
     );
     return;

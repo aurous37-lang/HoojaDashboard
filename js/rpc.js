@@ -168,6 +168,8 @@ export async function detectLocalProxy() {
       localRpc: Boolean(j.localRpc),
       chainId: j.chainId || null,
       launchWallet: j.launchWallet || null,
+      partnerWallet: j.partnerWallet || null,
+      partnerLabel: j.partnerLabel || "Partner Maker",
       proxyUrl: `${location.origin}/api/local-rpc`,
       publicProxyUrl: `${location.origin}/api/public-rpc`,
     };
@@ -182,6 +184,57 @@ export function padAddress(addr) {
 
 export function padUint(n) {
   return BigInt(n).toString(16).padStart(64, "0");
+}
+
+export function padSignedInt(n) {
+  const b = BigInt(n);
+  const v = b < 0n ? (1n << 256n) + b : b;
+  return v.toString(16).padStart(64, "0");
+}
+
+/**
+ * Encode Multicall3.aggregate3((address target, bool allowFailure, bytes callData)[])
+ */
+export function encodeAggregate3(calls) {
+  const n = calls.length;
+  const headOffsets = [];
+  const tupleBodies = [];
+  let currentOffset = n * 32;
+  for (const c of calls) {
+    headOffsets.push(padUint(currentOffset));
+    const rawHex = String(c.callData || "0x").replace(/^0x/i, "");
+    const byteLen = rawHex.length / 2;
+    const paddedHex = rawHex.padEnd(Math.ceil(rawHex.length / 64) * 64, "0");
+    const targetWord = c.target.toLowerCase().replace(/^0x/, "").padStart(64, "0");
+    const allowWord = padUint(c.allowFailure === false ? 0 : 1);
+    const body = targetWord + allowWord + padUint(96) + padUint(byteLen) + paddedHex;
+    tupleBodies.push(body);
+    currentOffset += body.length / 2;
+  }
+  return "0x82ad56cb" + padUint(32) + padUint(n) + headOffsets.join("") + tupleBodies.join("");
+}
+
+/**
+ * Decode Multicall3.aggregate3 return bytes into [{ success, returnData }]
+ */
+export function decodeAggregate3(hex) {
+  if (!hex || hex === "0x" || hex.length < 130) return [];
+  const arrOffsetWords = Number(readWordBigInt(hex, 0) / 32n);
+  const len = Number(readWordBigInt(hex, arrOffsetWords));
+  const elemBaseWord = arrOffsetWords + 1;
+  const out = [];
+  for (let i = 0; i < len; i++) {
+    const tupleRelBytes = Number(readWordBigInt(hex, elemBaseWord + i));
+    const tupleWord = elemBaseWord + tupleRelBytes / 32;
+    const success = readWordBigInt(hex, tupleWord) !== 0n;
+    const bytesRelOffset = Number(readWordBigInt(hex, tupleWord + 1));
+    const bytesLenWord = tupleWord + bytesRelOffset / 32;
+    const byteLen = Number(readWordBigInt(hex, bytesLenWord));
+    const dataStartChar = 2 + (bytesLenWord + 1) * 64;
+    const returnData = "0x" + hex.slice(dataStartChar, dataStartChar + byteLen * 2);
+    out.push({ success, returnData });
+  }
+  return out;
 }
 
 export function readWordBigInt(hex, wordIndex) {

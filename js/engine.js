@@ -898,6 +898,7 @@ export function computeMetrics({
   totalPendingHooja,
   totalStakedCount,
   totalStakedWeight,
+  v3PrimarySummary = null,
   nftOverrides = {},
   nftValuationMode = "anvil_sell", // 'anvil_sell' | 'anvil_buy' | 'opensea_floor' | 'custom'
   customNftFloorUsd = null,
@@ -1018,12 +1019,19 @@ export function computeMetrics({
     }
   }
 
-  // Append final live point to timeline
+  // Append final live point to timeline (including active primary-wallet Uniswap V3 LP value)
+  const v3LpCount = v3PrimarySummary?.activeLpCount || 0;
+  const v3LpPositionUsd = v3PrimarySummary?.lpPositionUsd || 0;
+  const v3LpFeesUsd = v3PrimarySummary?.lpFeesUsd || 0;
+  const v3LpTotalUsd = v3PrimarySummary?.lpTotalUsd || 0;
+  const v3LpHooja = v3PrimarySummary?.lpHooja || 0;
+  const v3LpGld = v3PrimarySummary?.lpGld || 0;
+
   const currentHoojaUsd = liveHoojaBalance * livePrice;
   const pendingUsd = totalPendingHooja * livePrice;
   const claimedLiveUsd = claimedHooja * livePrice;
-  const tokenTotalPnlUsd = currentHoojaUsd + soldUsd - boughtUsd;
-  const tokenUnrealizedPnlUsd = currentHoojaUsd - poolCostUsd;
+  const tokenTotalPnlUsd = currentHoojaUsd + v3LpTotalUsd + soldUsd - boughtUsd;
+  const tokenUnrealizedPnlUsd = tokenTotalPnlUsd - tokenRealizedPnlUsd;
   const avgBuyPrice = boughtHooja > 0 ? boughtUsd / boughtHooja : 0;
   const avgBuyFdv = avgBuyPrice * liveMarket.totalSupply;
   const avgSellPrice = soldHooja > 0 ? soldUsd / soldHooja : 0;
@@ -1047,9 +1055,9 @@ export function computeMetrics({
       category: "LIVE",
       cumInvested,
       cumProceeds,
-      holdingsHooja: liveHoojaBalance,
-      holdingsUsd: currentHoojaUsd,
-      netTokenPnl: currentHoojaUsd + soldUsd - boughtUsd,
+      holdingsHooja: liveHoojaBalance + v3LpHooja,
+      holdingsUsd: currentHoojaUsd + v3LpTotalUsd,
+      netTokenPnl: currentHoojaUsd + v3LpTotalUsd + soldUsd - boughtUsd,
     });
   }
 
@@ -1135,7 +1143,7 @@ export function computeMetrics({
   }
 
   const totalCapitalInvestedUsd = totalGrossBuyVolumeUsd; // retained for backward-compat
-  const totalNetWorthUsd = currentHoojaUsd + heldNftValueUsd + pendingUsd;
+  const totalNetWorthUsd = currentHoojaUsd + v3LpTotalUsd + heldNftValueUsd + pendingUsd;
   const combinedPnlUsd = totalNetWorthUsd + totalRealizedProceedsUsd - totalGrossBuyVolumeUsd;
   const roiDenom = peakNetCapitalUsd > 0 ? peakNetCapitalUsd : totalGrossBuyVolumeUsd;
   const combinedRoiPct = roiDenom > 0 ? (combinedPnlUsd / roiDenom) * 100 : 0;
@@ -1148,10 +1156,17 @@ export function computeMetrics({
   const stakingTokenRecoupPct = stakeBurnHooja > 0 ? (stakingTotalEarnedHooja / stakeBurnHooja) * 100 : null;
 
   return {
-    // Live balances
+    // Live balances & active Uniswap V3 LP summary
     liveHoojaBalance,
     liveEthBalance,
     currentHoojaUsd,
+    v3LpCount,
+    v3LpPositionUsd,
+    v3LpFeesUsd,
+    v3LpTotalUsd,
+    v3LpHooja,
+    v3LpGld,
+    totalHoojaExposure: liveHoojaBalance + v3LpHooja + totalPendingHooja,
     pendingHooja: totalPendingHooja,
     pendingUsd,
     // Token P&L

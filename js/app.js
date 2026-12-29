@@ -31,18 +31,26 @@ import {
   renderAllocationRing,
 } from "./charts.js";
 import { renderFlexCardCanvas } from "./flexcard.js";
+import {
+  fetchCoordinatedV3Ladder,
+  buildDemoV3Ladder,
+  renderCoordinatedV3Ladder,
+} from "./v3ladder.js";
 
 const $ = (id) => document.getElementById(id);
 
 const state = {
-  localProxy: { available: false, localRpc: false, proxyUrl: null },
+  localProxy: { available: false, localRpc: false, proxyUrl: null, partnerWallet: null, partnerLabel: "Partner Maker" },
   settings: loadSettings(),
+  partnerConfig: loadJson(STORAGE_KEYS.PARTNER_CONFIG, { walletOverride: null, labelOverride: null, cleared: false }),
   nftOverrides: loadJson(STORAGE_KEYS.NFT_OVERRIDES, {}),
   prizedNftId: loadJson(STORAGE_KEYS.PRIZED_NFT, null),
   rarityCatalog: null,
   liveMarket: null,
   openSeaStats: null,
   portfolio: null,
+  v3Ladder: null,
+  scanGen: 0,
   privacyMode: false,
   nftValMode: "anvil_sell",
   nftSort: "prized",
@@ -52,6 +60,22 @@ const state = {
   scanAbort: null,
   editingCostTokenId: null,
 };
+
+function getPrimaryKey(wallets) {
+  return normalizeWallets(wallets).slice().sort().join(",");
+}
+
+function clearV3Ladder() {
+  state.v3Ladder = null;
+  for (const id of [
+    "v3OverlapBadge", "v3PollStatus", "v3CombinedUsd", "v3CombinedSub", "v3SpotMcap", "v3SpotTick",
+    "v3CombinedFees", "v3CombinedFeesSub", "v3PoolDepth", "v3PoolShareSub",
+    "v3CorridorContainer", "v3WalletsGrid",
+  ]) {
+    const el = $(id);
+    if (el) el.textContent = "";
+  }
+}
 
 function loadJson(key, fallback) {
   try {
@@ -193,12 +217,16 @@ function pickPrizedNft(portfolio) {
 }
 
 /**
- * Recompute summary immediately when user toggles NFT valuation mode or edits manual cost overrides
+ * Recompute summary immediately when user toggles NFT valuation mode, edits manual cost overrides, or V3 LP updates
  */
-function recomputeAndRender() {
+function recomputeSummaryOnly() {
   if (!state.portfolio) return;
   const p = state.portfolio;
   const customFloor = Number($("customFloorInput").value || state.settings.customNftFloor || 0);
+  const v3Primary =
+    state.v3Ladder && state.v3Ladder.snapshotComplete !== false && Boolean(state.v3Ladder.isDemo) === Boolean(p.isDemo) &&
+    (p.isDemo || state.v3Ladder.primaryKey === getPrimaryKey(p.wallets))
+      ? state.v3Ladder.primary : null;
   p.summary = computeMetrics({
     events: p.events,
     heldNfts: p.heldNfts,
@@ -209,34 +237,38 @@ function recomputeAndRender() {
     totalPendingHooja: p.summary.pendingHooja,
     totalStakedCount: p.summary.totalStakedCount,
     totalStakedWeight: p.summary.totalStakedWeight,
+    v3PrimarySummary: v3Primary,
     nftOverrides: state.nftOverrides,
     nftValuationMode: state.nftValMode,
     customNftFloorUsd: customFloor > 0 ? customFloor : null,
     openSeaStats: state.openSeaStats,
   });
+}
+
+function recomputeAndRender() {
+  if (!state.portfolio) return;
+  recomputeSummaryOnly();
   renderDashboard();
 }
 
+function getActivePartnerConfig() {
+  const hash = parseHashParams();
+  const pc = state.partnerConfig || {};
+  const raw =
+    hash.partner ||
+    (pc.cleared ? "" : pc.walletOverride !== null && pc.walletOverride !== undefined ? pc.walletOverride : state.localProxy.partnerWallet || "");
+  const label = (pc.labelOverride || state.localProxy.partnerLabel || "Partner Maker").trim() || "Partner Maker";
+  const wallets = normalizeWallets(raw).slice(0, 5);
+  return { wallets, wallet: wallets.join(", "), label };
+}
+
 /**
- * Render all dashboard panels from state.portfolio
+ * Lightweight flicker-free update of Hero & Token KPI text nodes + Allocation Donut during 5s V3 Multicall polls
  */
-function renderDashboard() {
+function updateSummaryBindingsOnly() {
   const p = state.portfolio;
   if (!p) return;
-
-  $("welcomeStage").hidden = true;
-  $("dashboardContent").hidden = false;
-  $("demoBanner").hidden = !p.isDemo;
-  $("btnOpenFlex").disabled = false;
-
   const s = p.summary;
-
-  // 1. HERO COMBINED P&L BANNER
-  const wLabel =
-    p.wallets.length === 1
-      ? `${p.wallets[0].slice(0, 6)}…${p.wallets[0].slice(-4)}`
-      : `${p.wallets.length} Wallets Combined`;
-  $("activeWalletChip").textContent = wLabel;
 
   const isHouseMoney = s.soldUsd > s.boughtUsd && s.boughtUsd > 0;
   $("houseMoneyPill").hidden = !isHouseMoney;
@@ -254,13 +286,66 @@ function renderDashboard() {
   } else {
     $("heroFormulaMain").innerHTML = `Net Worth (<strong id="heroNetWorth">${dispUsd(s.totalNetWorthUsd)}</strong>) − Net Out-of-Pocket (<strong id="heroNetOutOfPocket">${dispUsd(s.netOutOfPocketUsd)}</strong>)`;
   }
-  $("heroPeakCapital").textContent = dispUsd(s.peakNetCapitalUsd);
-  $("heroRealizedSales").textContent = dispUsd(s.totalRealizedProceedsUsd);
-  $("heroCapitalIn").textContent = dispUsd(s.totalGrossBuyVolumeUsd ?? s.totalCapitalInvestedUsd);
 
   const htPnl = $("heroTokenPnl");
   htPnl.textContent = state.privacyMode ? fmtPct(s.tokenRoiPct, true) : fmtUsd(s.tokenTotalPnlUsd, true);
   htPnl.className = `sk-val ${s.tokenTotalPnlUsd >= 0 ? "pos" : "neg"}`;
+
+  $("heroV3Lp").textContent = dispUsd(s.v3LpTotalUsd || 0);
+  $("heroV3LpNote").textContent =
+    s.v3LpCount > 0
+      ? `${s.v3LpCount} rung${s.v3LpCount > 1 ? "s" : ""} · ${dispHooja(s.v3LpHooja, true)} HOOJA + ${state.privacyMode ? "••••" : s.v3LpGld.toFixed(3)} GLD`
+      : "0 active rungs";
+
+  if (state.privacyMode) {
+    $("allocationRingBox").innerHTML = `<div class="donut-box"><div style="padding:28px 18px;text-align:center;font-family:var(--font-mono);font-size:11.5px;color:var(--muted)">ALLOCATION HIDDEN<br/>IN PRIVACY MODE</div></div>`;
+  } else {
+    renderAllocationRing($("allocationRingBox"), s);
+  }
+
+  $("tokBal").textContent = `${dispHooja(s.liveHoojaBalance, true)} HOOJA`;
+  $("tokBalUsd").textContent =
+    s.v3LpTotalUsd > 0
+      ? `${dispUsd(s.currentHoojaUsd)} loose + ${dispUsd(s.v3LpTotalUsd)} V3 LP`
+      : `${dispUsd(s.currentHoojaUsd)} live`;
+
+  const trEl = $("tokRealizedPnl");
+  trEl.textContent = dispUsd(s.tokenRealizedPnlUsd, true);
+  trEl.className = `kpi-val ${s.tokenRealizedPnlUsd >= 0 ? "pos" : "neg"}`;
+  $("tokUnrealizedPnl").textContent = `Unrealized: ${dispUsd(s.tokenUnrealizedPnlUsd, true)}`;
+
+  const tnEl = $("tokNetPnl");
+  tnEl.textContent = state.privacyMode ? fmtPct(s.tokenRoiPct, true) : fmtUsd(s.tokenTotalPnlUsd, true);
+  tnEl.className = `kpi-val ${s.tokenTotalPnlUsd >= 0 ? "pos" : "neg"}`;
+  $("tokNetRoi").textContent = `${fmtPct(s.tokenRoiPct, true)} ROI`;
+}
+
+/**
+ * Render all dashboard panels from state.portfolio
+ */
+function renderDashboard() {
+  const p = state.portfolio;
+  if (!p) return;
+
+  $("welcomeStage").hidden = true;
+  $("dashboardContent").hidden = false;
+  $("demoBanner").hidden = !p.isDemo;
+  $("btnOpenFlex").disabled = false;
+
+  const s = p.summary;
+
+  // 1. HERO COMBINED P&L BANNER + SUMMARY KPIs & ALLOCATION DONUT
+  const wLabel =
+    p.wallets.length === 1
+      ? `${p.wallets[0].slice(0, 6)}…${p.wallets[0].slice(-4)}`
+      : `${p.wallets.length} Wallets Combined`;
+  $("activeWalletChip").textContent = wLabel;
+
+  updateSummaryBindingsOnly();
+
+  $("heroPeakCapital").textContent = dispUsd(s.peakNetCapitalUsd);
+  $("heroRealizedSales").textContent = dispUsd(s.totalRealizedProceedsUsd);
+  $("heroCapitalIn").textContent = dispUsd(s.totalGrossBuyVolumeUsd ?? s.totalCapitalInvestedUsd);
   $("heroTokenNote").textContent = `${s.buyCount} buys · ${s.sellCount} sells`;
 
   const hnPnl = $("heroNftPnl");
@@ -273,13 +358,6 @@ function renderDashboard() {
 
   $("heroPending").textContent = `${fmtHooja(s.pendingHooja, true)} HOOJA`;
   $("heroPendingNote").textContent = state.privacyMode ? `${s.totalStakedWeight.toFixed(2)}x weight` : `${fmtUsd(s.pendingUsd)} ready now`;
-
-  // Allocation Donut
-  if (state.privacyMode) {
-    $("allocationRingBox").innerHTML = `<div class="donut-box"><div style="padding:28px 18px;text-align:center;font-family:var(--font-mono);font-size:11.5px;color:var(--muted)">ALLOCATION HIDDEN<br/>IN PRIVACY MODE</div></div>`;
-  } else {
-    renderAllocationRing($("allocationRingBox"), s);
-  }
 
   // Prized Mascot Card in Hero
   const prized = pickPrizedNft(p);
@@ -297,24 +375,12 @@ function renderDashboard() {
   });
 
   // 2. $HOOJA TOKEN P&L
-  $("tokBal").textContent = `${dispHooja(s.liveHoojaBalance, true)} HOOJA`;
-  $("tokBalUsd").textContent = `${dispUsd(s.currentHoojaUsd)} live`;
   $("tokBoughtUsd").textContent = dispUsd(s.boughtUsd);
   $("tokBoughtQty").textContent = `${dispHooja(s.boughtHooja, true)} HOOJA (${s.buyCount} buys)`;
   $("tokAvgEntry").textContent = s.avgBuyPrice > 0 ? `$${s.avgBuyPrice.toFixed(6)}` : "—";
   $("tokAvgFdv").textContent = s.avgBuyFdv > 0 ? `${fmtUsd(s.avgBuyFdv)} avg FDV` : "No buys";
   $("tokSoldUsd").textContent = dispUsd(s.soldUsd);
   $("tokSoldQty").textContent = `${dispHooja(s.soldHooja, true)} HOOJA (${s.sellCount} sells)`;
-
-  const trEl = $("tokRealizedPnl");
-  trEl.textContent = dispUsd(s.tokenRealizedPnlUsd, true);
-  trEl.className = `kpi-val ${s.tokenRealizedPnlUsd >= 0 ? "pos" : "neg"}`;
-  $("tokUnrealizedPnl").textContent = `Unrealized: ${dispUsd(s.tokenUnrealizedPnlUsd, true)}`;
-
-  const tnEl = $("tokNetPnl");
-  tnEl.textContent = state.privacyMode ? fmtPct(s.tokenRoiPct, true) : fmtUsd(s.tokenTotalPnlUsd, true);
-  tnEl.className = `kpi-val ${s.tokenTotalPnlUsd >= 0 ? "pos" : "neg"}`;
-  $("tokNetRoi").textContent = `${fmtPct(s.tokenRoiPct, true)} ROI`;
 
   renderTokenTimelineChart($("tokenTimelineChart"), s.timeline);
 
@@ -388,6 +454,15 @@ function renderDashboard() {
 
   // 5. LEDGER
   renderLedger(p.events);
+
+  // 6. UNISWAP V3 LIQUIDITY & COORDINATED MAKER LADDER
+  if (state.v3Ladder) {
+    renderCoordinatedV3Ladder(state.v3Ladder, {
+      privacyMode: state.privacyMode,
+      partnerInputEl: $("partnerWalletInput"),
+      partnerLabel: getActivePartnerConfig().label,
+    });
+  }
 }
 
 function renderNftGallery(nfts, prizedId) {
@@ -599,6 +674,89 @@ function escapeHtml(s) {
 }
 
 let _scanBusy = false;
+let _v3Busy = false;
+
+/**
+ * Silent or manual 5-second Multicall3 refresh of the Uniswap V3 Liquidity & Coordinated Maker Ladder
+ */
+async function refreshV3Ladder({ manual = false, primaryWalletsOverride = null } = {}) {
+  if (_v3Busy || _scanBusy || (state.portfolio?.isDemo && !manual)) return;
+
+  const activePrimary =
+    primaryWalletsOverride ||
+    (state.portfolio && !state.portfolio.isDemo && state.portfolio.wallets?.length
+      ? state.portfolio.wallets
+      : normalizeWallets($("walletInput")?.value || ""));
+  const partnerCfg = getActivePartnerConfig();
+  if (!activePrimary.length && !partnerCfg.wallet) return;
+  const reqPrimaryKey = getPrimaryKey(activePrimary);
+  const reqScanGen = state.scanGen;
+
+  _v3Busy = true;
+  const btn = $("btnRefreshV3");
+  if (manual && btn) {
+    btn.disabled = true;
+    btn.textContent = "↻ Syncing...";
+  }
+
+  try {
+    const rpc = makeRpc();
+    const isDemoActive = Boolean(state.portfolio?.isDemo);
+    const ladder = await fetchCoordinatedV3Ladder(rpc, {
+      primaryWallets: isDemoActive ? [] : activePrimary,
+      partnerWallet: partnerCfg.wallet,
+      partnerWallets: partnerCfg.wallets,
+      partnerLabel: partnerCfg.label,
+    });
+    if (isDemoActive) {
+      if (manual) {
+        const demoPartnerLadder = {
+          ...ladder,
+          isDemo: true,
+          primary: state.v3Ladder?.primary || ladder.primary,
+        };
+        state.v3Ladder = demoPartnerLadder;
+        renderCoordinatedV3Ladder(demoPartnerLadder, {
+          privacyMode: state.privacyMode,
+          partnerInputEl: $("partnerWalletInput"),
+          partnerLabel: partnerCfg.label,
+        });
+      }
+      return;
+    }
+    const currentPrimary = state.portfolio?.wallets || $("walletInput")?.value || "";
+    if (reqScanGen !== state.scanGen || state.portfolio?.isDemo ||
+        reqPrimaryKey !== getPrimaryKey(currentPrimary) || ladder.primaryKey !== reqPrimaryKey) return;
+    state.v3Ladder = ladder;
+
+    // Keep live spot prices & market ticker in sync on every 5s V3 Multicall3 poll
+    if (state.liveMarket && ladder.snapshotComplete !== false) {
+      const { tick, poolLiquidityStr, ...spotMarket } = ladder.spot;
+      state.liveMarket = { ...state.liveMarket, ...spotMarket };
+      updateMarketTicker(state.liveMarket);
+    }
+
+    renderCoordinatedV3Ladder(ladder, {
+      privacyMode: state.privacyMode,
+      partnerInputEl: $("partnerWalletInput"),
+      partnerLabel: partnerCfg.label,
+    });
+
+    if (state.portfolio && !state.portfolio.isDemo) {
+      state.portfolio.liveMarket = state.liveMarket || state.portfolio.liveMarket;
+      recomputeSummaryOnly();
+      updateSummaryBindingsOnly();
+    }
+  } catch (err) {
+    if (manual) console.warn("V3 Maker Ladder refresh error:", err.message);
+  } finally {
+    _v3Busy = false;
+    if (manual && btn) {
+      btn.disabled = false;
+      btn.textContent = "↻ Refresh LP";
+    }
+  }
+}
 
 /**
  * Run Live On-Chain Scan (supports both interactive progress scan and silent 15s live background sync)
@@ -612,6 +770,11 @@ async function runScan(rawWalletInput, forceFullRescan = false, silentLiveSync =
     return;
   }
   if (silentLiveSync && _scanBusy) return;
+  const myScanGen = ++state.scanGen;
+  const primaryKey = getPrimaryKey(wallets);
+  if (state.v3Ladder && (state.v3Ladder.isDemo || state.v3Ladder.primaryKey !== primaryKey)) {
+    clearV3Ladder();
+  }
 
   if (!silentLiveSync) {
     showError("");
@@ -633,15 +796,23 @@ async function runScan(rawWalletInput, forceFullRescan = false, silentLiveSync =
 
   try {
     const rpc = makeRpc();
-    const [liveMarket, rarityCatalog, osStats] = await Promise.all([
+    const partnerCfg = getActivePartnerConfig();
+    const [liveMarket, rarityCatalog, osStats, v3Ladder] = await Promise.all([
       fetchLiveMarket(rpc, signal),
       loadRarityCatalog(),
       state.settings.openseaKey ? fetchOpenSeaStats(state.settings.openseaKey, state.localProxy.available) : Promise.resolve(null),
+      fetchCoordinatedV3Ladder(rpc, {
+        primaryWallets: wallets,
+        partnerWallet: partnerCfg.wallet,
+        partnerWallets: partnerCfg.wallets,
+        partnerLabel: partnerCfg.label,
+        signal,
+      }).catch((e) => {
+        console.warn("V3 ladder scan warning:", e.message);
+        return null;
+      }),
     ]);
-    state.liveMarket = liveMarket;
-    state.rarityCatalog = rarityCatalog;
-    state.openSeaStats = osStats;
-    updateMarketTicker(liveMarket);
+    if (myScanGen !== state.scanGen) return;
 
     const portfolio = await scanPortfolio({
       wallets,
@@ -651,26 +822,36 @@ async function runScan(rawWalletInput, forceFullRescan = false, silentLiveSync =
       nftOverrides: state.nftOverrides,
       forceFullRescan,
       onProgress: (pct, msg) => {
-        if (!silentLiveSync) setProgress(true, pct, msg, `RPC calls: ${rpc.stats.calls}`);
+        if (!silentLiveSync && myScanGen === state.scanGen) setProgress(true, pct, msg, `RPC calls: ${rpc.stats.calls}`);
       },
       signal,
     });
 
+    if (myScanGen !== state.scanGen) return;
+    state.liveMarket = liveMarket;
+    state.rarityCatalog = rarityCatalog;
+    state.openSeaStats = osStats;
+    if (v3Ladder && !v3Ladder.isDemo && v3Ladder.primaryKey === primaryKey) state.v3Ladder = v3Ladder;
+    else clearV3Ladder();
     state.portfolio = portfolio;
+    updateMarketTicker(liveMarket);
     recomputeAndRender();
     const nowStr = new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" });
     $("scanBlockInfo").textContent = `● LIVE · Block #${liveMarket.headBlock.toLocaleString()} · Synced ${nowStr}`;
     if (!silentLiveSync) setProgress(false);
   } catch (err) {
+    if (myScanGen !== state.scanGen) return;
     if (err.name !== "AbortError" && !silentLiveSync) {
       console.error(err);
       showError(`Scan failed: ${err.message}. Try switching RPC in Settings or clicking Retry.`);
     }
     if (!silentLiveSync) setProgress(false);
   } finally {
-    _scanBusy = false;
-    $("btnScan").disabled = false;
-    $("btnFullRescan").disabled = false;
+    if (myScanGen === state.scanGen) {
+      _scanBusy = false;
+      $("btnScan").disabled = false;
+      $("btnFullRescan").disabled = false;
+    }
   }
 }
 
@@ -814,7 +995,14 @@ async function init() {
   });
 
   const launchDemo = () => {
+    ++state.scanGen;
+    state.scanAbort?.abort();
+    _scanBusy = false;
+    $("btnScan").disabled = false;
+    $("btnFullRescan").disabled = false;
+    setProgress(false);
     showError("");
+    state.v3Ladder = buildDemoV3Ladder(state.liveMarket);
     state.portfolio = buildDemoPortfolio(state.liveMarket, state.rarityCatalog);
     recomputeAndRender();
   };
@@ -829,7 +1017,53 @@ async function init() {
   $("btnPrivacy").addEventListener("click", () => {
     state.privacyMode = !state.privacyMode;
     $("privacyIcon").textContent = state.privacyMode ? "🙈" : "👁";
+    if ($("partnerWalletInput")) {
+      $("partnerWalletInput").type = state.privacyMode ? "password" : "text";
+    }
     if (state.portfolio) renderDashboard();
+  });
+
+  // Uniswap V3 Coordinated Maker Ladder controls
+  const syncPartnerInputs = () => {
+    const pCfg = getActivePartnerConfig();
+    if ($("partnerLabelInput")) $("partnerLabelInput").value = pCfg.label;
+    if ($("partnerWalletInput")) {
+      $("partnerWalletInput").value = pCfg.wallet;
+      $("partnerWalletInput").dataset.syncedAddr = pCfg.wallet;
+    }
+  };
+  syncPartnerInputs();
+
+  $("btnRefreshV3").addEventListener("click", () => {
+    refreshV3Ladder({ manual: true });
+  });
+
+  $("partnerWalletForm").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const rawAddr = $("partnerWalletInput").value.trim();
+    const rawLabel = $("partnerLabelInput").value.trim() || "Partner Maker";
+    const parsedPeers = rawAddr ? normalizeWallets(rawAddr).slice(0, 5) : [];
+    if (rawAddr && !parsedPeers.length) {
+      showError("Invalid Partner / Co-Maker wallet address — expected 1 to 5 comma-separated 42-character 0x... Robinhood Chain addresses.");
+      return;
+    }
+    showError("");
+    const norm = parsedPeers.join(", ");
+    state.partnerConfig = {
+      walletOverride: norm,
+      labelOverride: rawLabel,
+      cleared: !norm,
+    };
+    saveJson(STORAGE_KEYS.PARTNER_CONFIG, state.partnerConfig);
+    syncPartnerInputs();
+    refreshV3Ladder({ manual: true });
+  });
+
+  $("btnResetPartner").addEventListener("click", () => {
+    localStorage.removeItem(STORAGE_KEYS.PARTNER_CONFIG);
+    state.partnerConfig = { walletOverride: null, labelOverride: null, cleared: false };
+    syncPartnerInputs();
+    refreshV3Ladder({ manual: true });
   });
 
   // Settings Drawer
@@ -861,8 +1095,10 @@ async function init() {
     localStorage.removeItem(STORAGE_KEYS.NFT_OVERRIDES);
     localStorage.removeItem(STORAGE_KEYS.PRIZED_NFT);
     localStorage.removeItem(STORAGE_KEYS.LAST_WALLET);
+    localStorage.removeItem(STORAGE_KEYS.PARTNER_CONFIG);
     clearWalletCaches();
     state.settings = loadSettings();
+    state.partnerConfig = { walletOverride: null, labelOverride: null, cleared: false };
     state.nftOverrides = {};
     state.prizedNftId = null;
     state.openSeaStats = null;
@@ -1017,8 +1253,16 @@ async function init() {
     }
   };
   setInterval(triggerSilentSync, 15_000);
+  // Dedicated 5-second Multicall3 auto-poll for the Uniswap V3 Liquidity & Coordinated Maker Ladder
+  setInterval(() => {
+    if (document.hidden) return;
+    refreshV3Ladder({ manual: false });
+  }, 5_000);
   document.addEventListener("visibilitychange", () => {
-    if (!document.hidden) triggerSilentSync();
+    if (!document.hidden) {
+      refreshV3Ladder({ manual: false });
+      triggerSilentSync();
+    }
   });
 }
 

@@ -43,10 +43,12 @@ export const CONTRACTS = {
   GLD: "0xc9a981fee1f9dec688bb123ccdecc63d0debfc4e",
   USDG: "0x5fc5360d0400a0fd4f2af552add042d716f1d168",
 
-  // Core Uniswap V3 pricing pools
-  POOL_GLD_HOOJA: "0xaffd7b62c51da32b60da178d6646ae982d83d891", // token0=GLD(18), token1=HOOJA(18)
+  // Core Uniswap V3 pricing pools & periphery contracts
+  POOL_GLD_HOOJA: "0xaffd7b62c51da32b60da178d6646ae982d83d891", // token0=GLD(18), token1=HOOJA(18), fee=10000 (1.00%), tickSpacing=200
   POOL_WETH_GLD: "0x26250ba84465454bc731f710e46f1f32b167d66b",  // token0=WETH(18), token1=GLD(18)
   POOL_WETH_USDG: "0x52e65b17fb6e5ba00ed806f37afcd2daa50271ca", // token0=WETH(18), token1=USDG(6)
+  NFPM: "0x73991a25c818bf1f1128deaab1492d45638de0d3",           // Uniswap V3 NonfungiblePositionManager (ERC721Enumerable)
+  MULTICALL3: "0xca11bde05977b3631167028862be2a173976ca11",     // Canonical Multicall3
 
   // Additional known USDG/GLD and WETH/GLD V3 pools for zero-RPC-overhead price decoding
   USDG_GLD_POOLS: [
@@ -95,9 +97,18 @@ export const SELECTORS = {
   tokenURI: "c87b56dd",
   slot0: "3850c7bd",
   liquidity: "1a686502",
+  feeGrowthGlobal0X128: "f3058399",
+  feeGrowthGlobal1X128: "46141319",
+  ticks: "f30dba93",
   token0: "0dfe1681",
   token1: "d21220a7",
   decimals: "313ce567",
+  // Uniswap V3 NonfungiblePositionManager & Multicall3
+  tokenOfOwnerByIndex: "2f745c59",
+  positions: "99fbab88",
+  collect: "fc6f7865",
+  aggregate3: "82ad56cb",
+  getEthBalance: "4d2301cc",
   // Anvil Market (0x5cee69...)
   quoteSellNFT: "77accfcb",
   quoteRandomBuy: "f3ca5d4d",
@@ -146,6 +157,7 @@ export const LINKS = {
   dexscreener: `https://dexscreener.com/robinhood/${CONTRACTS.HOOJA_V2}`,
   explorerTx: (hash) => `${CHAIN.explorerUrl}/tx/${hash}`,
   explorerAddr: (addr) => `${CHAIN.explorerUrl}/address/${addr}`,
+  explorerNfpm: (id) => `${CHAIN.explorerUrl}/token/${CONTRACTS.NFPM}/instance/${id}`,
 };
 
 export const STORAGE_KEYS = {
@@ -154,4 +166,5 @@ export const STORAGE_KEYS = {
   NFT_OVERRIDES: "hooja_dash_nft_overrides_v1",
   PRIZED_NFT: "hooja_dash_prized_nft_v1",
   LAST_WALLET: "hooja_dash_last_wallet_v1",
+  PARTNER_CONFIG: "hooja_dash_partner_v1",
 };

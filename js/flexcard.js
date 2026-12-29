@@ -160,7 +160,11 @@ export async function renderFlexCardCanvas(canvas, { portfolio, prizedNft, prize
 
   ctx.fillStyle = "#9BA5A0";
   ctx.font = "700 13px 'JetBrains Mono', monospace";
-  ctx.fillText("COMBINED ECOSYSTEM P&L (TOKEN + NFTS + STAKING)", rx + 26, 196);
+  const heroLbl =
+    (summary.v3LpTotalUsd || 0) > 0
+      ? "COMBINED ECOSYSTEM P&L (TOKEN + V3 LP + NFTS + STAKING)"
+      : "COMBINED ECOSYSTEM P&L (TOKEN + NFTS + STAKING)";
+  ctx.fillText(heroLbl, rx + 26, 196);
 
   ctx.fillStyle = isPos ? "#C5F53A" : "#FF5A6E";
   ctx.font = "800 62px 'DM Sans', sans-serif";
