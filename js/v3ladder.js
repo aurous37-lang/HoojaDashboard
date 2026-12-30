@@ -1005,13 +1005,82 @@ export function renderCoordinatedV3Ladder(ladder, { privacyMode = false, partner
     corridorBox.innerHTML = buildCorridorHtml(ladder, { privacyMode, dispUsd, dispHoojaCompact });
   }
 
-  // 5. Render Side-by-Side Maker Cards (Your LP Positions & Co-Makers' LP Positions)
+  // 5. Render Full-Width Uniswap Pool Baseline Bar + Side-by-Side Maker Cards (Your LP & Co-Makers' LP)
   const walletsBox = $("v3WalletsGrid");
   if (walletsBox) {
     walletsBox.innerHTML =
+      buildUniswapPoolBarHtml(ladder, { privacyMode, dispUsd, dispQty, dispHoojaCompact }) +
       buildMakerSideCardHtml(ladder.primary, { isPartner: false, privacyMode, dispUsd, dispQty, dispHoojaCompact }) +
       buildMakerSideCardHtml(ladder.partner, { isPartner: true, privacyMode, dispUsd, dispQty, dispHoojaCompact });
   }
+}
+
+function computeUniswapBaseline(ladder) {
+  const sumPos = (positions, key) => (positions || []).reduce((s, p) => s + (Number(p[key]) || 0), 0);
+  const sumActiveShare = (positions) =>
+    (positions || []).reduce((s, p) => s + (p.status === "IN_RANGE" ? Number(p.activePoolSharePct) || 0 : 0), 0);
+
+  const spot = ladder.spot || {};
+  const yourPos = ladder.primary?.positions || [];
+  const partnerPos = ladder.partner?.positions || [];
+
+  const extGld = Math.max(0, (spot.lpGld || 0) - sumPos(yourPos, "gldAmount") - sumPos(partnerPos, "gldAmount"));
+  const extHooja = Math.max(0, (spot.lpHooja || 0) - sumPos(yourPos, "hoojaAmount") - sumPos(partnerPos, "hoojaAmount"));
+  const extUsd = Math.max(0, (spot.lpDepthUsd || 0) - (ladder.primary?.lpTotalUsd || 0) - (ladder.partner?.lpTotalUsd || 0));
+  const extTvlPct = spot.lpDepthUsd > 0 ? Math.min(100, (extUsd / spot.lpDepthUsd) * 100) : 0;
+
+  const yourActivePct = Math.min(100, Math.max(0, sumActiveShare(yourPos)));
+  const partnerActivePct = Math.min(100 - yourActivePct, Math.max(0, sumActiveShare(partnerPos)));
+  const extActivePct = Math.max(0, 100 - yourActivePct - partnerActivePct);
+
+  return { extGld, extHooja, extUsd, extTvlPct, yourActivePct, partnerActivePct, extActivePct };
+}
+
+function buildUniswapPoolBarHtml(ladder, { privacyMode, dispUsd, dispQty, dispHoojaCompact }) {
+  const u = computeUniswapBaseline(ladder);
+  const poolAddr = CONTRACTS.POOL_GLD_HOOJA;
+  const partnerName = escapeHtml(ladder.partner?.label || "Co-Maker");
+  return `
+    <div class="v3-uni-bar">
+      <div class="v3-uni-bar-head">
+        <div class="v3-uni-bar-title-group">
+          <span class="v3-uni-dot"></span>
+          <span class="v3-uni-kicker mono">UNISWAP V3 PROTOCOL / EXTERNAL POOL LP POSITIONS</span>
+          <span class="v3-uni-pill mono">FULL-RANGE BASELINE · IN RANGE</span>
+        </div>
+        <a href="${LINKS.explorerAddr(poolAddr)}" target="_blank" rel="noopener" class="v3-wallet-addr mono">Pool ${poolAddr.slice(0, 6)}…${poolAddr.slice(-4)} ↗</a>
+      </div>
+
+      <div class="v3-uni-metrics">
+        <div class="v3-uni-stat">
+          <span class="v3-cell-lbl">Uniswap / External TVL</span>
+          <strong class="mono">${dispUsd(u.extUsd)} <span class="v3-uni-sub">(${u.extTvlPct.toFixed(1)}% of pool)</span></strong>
+        </div>
+        <div class="v3-uni-stat">
+          <span class="v3-cell-lbl">Pooled GLD (token0)</span>
+          <strong class="mono">${dispQty(u.extGld, 3)} GLD</strong>
+        </div>
+        <div class="v3-uni-stat">
+          <span class="v3-cell-lbl">Pooled HOOJA (token1)</span>
+          <strong class="mono">${dispHoojaCompact(u.extHooja)} HOOJA</strong>
+        </div>
+        <div class="v3-uni-stat">
+          <span class="v3-cell-lbl">Active Spot Fee Split (1.00%)</span>
+          <strong class="mono">
+            <span class="v3-uni-accent">${u.extActivePct.toFixed(1)}% Uni</span> ·
+            <span class="acid">${u.yourActivePct.toFixed(1)}% You</span> ·
+            <span class="blue">${u.partnerActivePct.toFixed(1)}% ${partnerName}</span>
+          </strong>
+        </div>
+      </div>
+
+      <div class="v3-uni-split-track" title="Active spot fee-share split: Uniswap Baseline ${u.extActivePct.toFixed(1)}% | Your Rungs ${u.yourActivePct.toFixed(1)}% | ${partnerName} ${u.partnerActivePct.toFixed(1)}%">
+        <div class="v3-uni-seg-uni" style="width:${u.extActivePct.toFixed(2)}%"></div>
+        <div class="v3-uni-seg-yours" style="width:${u.yourActivePct.toFixed(2)}%"></div>
+        <div class="v3-uni-seg-partner" style="width:${u.partnerActivePct.toFixed(2)}%"></div>
+      </div>
+    </div>
+  `;
 }
 
 function buildElasticHeatmapHtml(ladder) {
@@ -1143,6 +1212,21 @@ function buildCorridorHtml(ladder, { privacyMode, dispUsd, dispHoojaCompact }) {
     rowsHtml.push(spotMarkerHtml);
   }
 
+  const u = computeUniswapBaseline(ladder);
+  const uniRailHtml = `
+      <div class="v3-uni-rail" title="Uniswap Protocol / External Full-Range LP covers the entire price curve above your and co-maker concentrated rungs">
+        <div class="v3-uni-rail-left mono">
+          <span class="v3-uni-dot"></span>
+          <strong>UNISWAP FULL-RANGE LP</strong>
+          <span>${dispUsd(u.extUsd)} (${u.extTvlPct.toFixed(1)}% TVL)</span>
+        </div>
+        <div class="v3-uni-rail-right mono">
+          <span>${privacyMode ? "••••" : `${u.extGld.toFixed(2)} GLD`} + ${dispHoojaCompact(u.extHooja)} HOOJA</span>
+          <strong class="v3-uni-accent">${u.extActivePct.toFixed(1)}% Active Spot Fees</strong>
+        </div>
+      </div>
+  `;
+
   return `
     <div class="v3-corridor-box">
       ${headerHtml}
@@ -1153,6 +1237,7 @@ function buildCorridorHtml(ladder, { privacyMode, dispUsd, dispHoojaCompact }) {
           <span>◄ LOWER MCAP (${lowAxisMcap} · Tick ${maxTick.toLocaleString()}) · BUY CUSHIONS</span>
           <span>SELL LADDER · HIGHER MCAP (${highAxisMcap} · Tick ${minTick.toLocaleString()}) ►</span>
         </div>
+        ${uniRailHtml}
         <div class="v3-spectrum-track">
           ${spectrumBars}
           <div class="v3-spectrum-spot" style="left:${spotX.toFixed(2)}%" title="Current Spot: ${fmtMcapShort(spot.circulatingMcapUsd)} (Tick ${spotTick})">
